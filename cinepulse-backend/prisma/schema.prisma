@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Movie {
+  id          Int      @id @default(autoincrement())
+  title       String
+  duration    Int
+  releaseDate DateTime
+  ratingAvg   Float    @default(0)
+  posterUrl   String
+  trailerUrl  String
+  createdAt   DateTime @default(now())
+  language    String
+  country     String
+
+  watchlist   Watchlist[]
+  reviews     Review[]
+  screening   Screening[]
+  movieGenres MovieGenre[]
+  favorites   Favorite[]
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  watchlist Watchlist[]
+  reviews   Review[]
+  tickets   Ticket[]
+  payments  Payment[]
+  favorites Favorite[]
+}
+
+model Cinema {
+  id      Int    @id @default(autoincrement())
+  name    String
+  address String
+  logoUrl String
+  phone   String
+
+  halls Hall[]
+}
+
+model Genre {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  movies MovieGenre[]
+}
+
+model Watchlist {
+  userId    Int
+  movieId   Int
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  movie Movie @relation(fields: [movieId], references: [id])
+
+  @@id([userId, movieId])
+}
+
+model MovieGenre {
+  movieId Int
+  genreId Int
+
+  movie Movie @relation(fields: [movieId], references: [id])
+  genre Genre @relation(fields: [genreId], references: [id])
+
+  @@id([movieId, genreId])
+}
+
+model Hall {
+  id       Int    @id @default(autoincrement())
+  name     String
+  cinemaId Int
+  capacity Int
+
+  cinema    Cinema      @relation(fields: [cinemaId], references: [id])
+  seats     Seat[]
+  screening Screening[]
+}
+
+model Screening {
+  id        Int      @id @default(autoincrement())
+  movieId   Int
+  hallId    Int
+  startTime DateTime
+  endTime   DateTime
+  createdAt DateTime @default(now())
+
+  movie Movie @relation(fields: [movieId], references: [id])
+  hall  Hall  @relation(fields: [hallId], references: [id])
+
+  tickets        Ticket[]
+  screeningSeats ScreeningSeat[]
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  movieId   Int
+  rating    Float
+  comment   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  movie Movie @relation(fields: [movieId], references: [id])
+}
+
+model Payment {
+  id       Int           @id @default(autoincrement())
+  userId   Int
+  ticketId Int           @unique
+  amount   Int
+  method   Method
+  status   PaymentStatus
+
+  user   User   @relation(fields: [userId], references: [id])
+  ticket Ticket @relation(fields: [ticketId], references: [id])
+}
+
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  movieId   Int
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+}
+
+model Seat {
+  id     Int    @id @default(autoincrement())
+  hallId Int
+  row    Int
+  number Int
+  type   String
+
+  hall           Hall            @relation(fields: [hallId], references: [id])
+  tickets        Ticket[]
+  screeningSeats ScreeningSeat[]
+}
+
+model ScreeningSeat {
+  id          Int @id @default(autoincrement())
+  screeningId Int
+  seatId      Int
+  price       Int
+
+  screening Screening @relation(fields: [screeningId], references: [id])
+  seat      Seat      @relation(fields: [seatId], references: [id])
+
+  @@unique([screeningId, seatId])
+}
+
+model Ticket {
+  id            Int          @id @default(autoincrement())
+  screeningId   Int
+  seatId        Int
+  userId        Int
+  price         Int
+  status        TicketStatus
+  holdExpiresAt DateTime?
+  createdAt     DateTime     @default(now())
+
+  screening Screening @relation(fields: [screeningId], references: [id])
+  seat      Seat      @relation(fields: [seatId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  payment Payment?
+
+  @@unique([screeningId, seatId])
+  @@index([status, holdExpiresAt]) // for the cleanup job
+}
+
+enum Method {
+  CARD
+  CASH
+}
+
+enum SeatStatus {
+  RESERVED
+  SOLD
+  AVAILABLE
+}
+
+enum PaymentStatus {
+  PAID
+  REJECTED
+}
+
+enum TicketStatus {
+  RESERVED
+  SOLD
+  CANCELLED
+}
+
+enum Role {
+  USER
+  ADMIN
+}
